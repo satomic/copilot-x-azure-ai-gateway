@@ -5,12 +5,15 @@ param(
 )
 . "$PSScriptRoot\_common.ps1"
 $ResourceGroup, $GatewayName = Resolve-DemoTarget $ResourceGroup $GatewayName
+# Azure AI Gateway smoke test: API key / Entra RBAC allowlist / no credential
 # Azure AI Gateway 冒烟测试：API Key / Entra RBAC 白名单 / 无凭据
 $hostName = az aigateway show -g $ResourceGroup -n $GatewayName --query properties.frontend.defaultHostname -o tsv
 $baseUrl = "https://$hostName/default/models/openai/v1"
 $alpha = (& "$PSScriptRoot\get-team-keys.ps1" -ResourceGroup $ResourceGroup -GatewayName $GatewayName | Where-Object Team -eq 'team-alpha').Key
 $intern = az account get-access-token --resource https://ai.gateway.azure.com --query accessToken -o tsv
 
+# Send one chat completion and return status code, estimated cost header and reply (or error message).
+# 发送一次 chat completion，返回状态码、估算成本响应头以及回复（或错误信息）
 function Invoke-Chat($Credential, $Model) {
     $body = @{ model = $Model; messages = @(@{ role = 'user'; content = 'Say hi in 3 words' }) } | ConvertTo-Json -Depth 5
     $headers = @{}

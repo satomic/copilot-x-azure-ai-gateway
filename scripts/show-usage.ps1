@@ -7,6 +7,9 @@ param(
 )
 . "$PSScriptRoot\_common.ps1"
 $ResourceGroup, $GatewayName = Resolve-DemoTarget $ResourceGroup $GatewayName
+# Summarize Copilot requests, governance events and estimated cost through Azure AI Gateway by team × model
+# (data comes from the gateway's OpenTelemetry logs).
+# API key callers show the key name; Entra callers are mapped to teams by Object ID.
 # 按 团队 × 模型 汇总 Copilot 经 Azure AI Gateway 的请求、治理事件与估算成本（数据来自网关 OpenTelemetry 日志）
 # API Key 调用方显示 Key 名称；Entra 调用方按 Object ID 映射到团队
 $arm = @{ Authorization = "Bearer $(Get-AzToken 'https://management.azure.com')" }
@@ -17,6 +20,8 @@ if (-not $internOid) { $internOid = Get-TokenObjectId (Get-AzToken 'https://ai.g
 $teamsByOid = @{ $internOid = 'team-intern' }
 $oidCase = ($teamsByOid.GetEnumerator() | ForEach-Object { "oid == '$($_.Key)', '$($_.Value)'" }) -join ', '
 
+# KQL: keep only model calls, resolve the team, then aggregate status codes and estimated cost by team × model.
+# KQL：只保留模型调用，解析团队，再按 团队 × 模型 汇总状态码和估算成本
 $query = @"
 OTelLogs
 | where TimeGenerated > ago($Since)
@@ -29,10 +34,13 @@ OTelLogs
             EstCostUsd = round(sum(todouble(a['azure.ai_gateway.client.token.cost'])), 4) by Team, Model
 | order by Team asc, Model asc
 "@
+# Call the Log Analytics query API directly (much faster than az monitor log-analytics query)
 # 直接调用 Log Analytics 查询 API（比 az monitor log-analytics query 快得多）
 $la = @{ Authorization = "Bearer $(Get-AzToken 'https://api.loganalytics.io')" }
 $result = Invoke-RestMethod "https://api.loganalytics.io/v1/workspaces/$workspace/query" -Method Post -Headers $la `
     -ContentType 'application/json' -Body (@{ query = $query } | ConvertTo-Json)
+# Convert the column/row result into PowerShell objects.
+# 把列 / 行格式的结果转换为 PowerShell 对象
 $table = $result.tables[0]
 $rows = foreach ($r in $table.rows) {
     $o = [ordered]@{}

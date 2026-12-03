@@ -1,81 +1,84 @@
+**English** | [简体中文](README.zh-CN.md)
+
 # GitHub Copilot × Azure AI Gateway
 
-> 开发者照常使用 GitHub Copilot，企业通过 **Azure AI Gateway** 统一管理**谁能用哪个模型、用多少、花多少**。
+> Developers keep using GitHub Copilot as usual, while the enterprise uses **Azure AI Gateway** to centrally govern **who can use which model, how much, and at what cost**.
 
-[Azure AI Gateway](https://ai.gateway.azure.com/docs) 在 **Microsoft Ignite 2026** 正式 GA，成为独立的 Azure 服务（`Microsoft.ApiManagement/aigateways`，不需要 APIM 实例）。本仓库是一个完整、可复现的 Demo：**GitHub Copilot CLI** 通过 BYOK 连接 Azure AI Gateway，再由网关用托管身份调用 **Microsoft Foundry** 中的模型。
+[Azure AI Gateway](https://ai.gateway.azure.com/docs) became generally available at **Microsoft Ignite 2026** as a standalone Azure service (`Microsoft.ApiManagement/aigateways`, no APIM instance required). This repository is a complete, reproducible demo: **GitHub Copilot CLI** connects to Azure AI Gateway through BYOK, and the gateway calls models in **Microsoft Foundry** using its managed identity.
 
-![架构](docs/images/02-architecture.png)
+![Architecture](docs/images/en/02-architecture.png)
 
-## 你会看到什么
+## What you will see
 
-| 场景 | 演示内容 | 治理能力 |
+| Scenario | Demo | Governance capability |
 |---|---|---|
-| 1. 开发体验不变 | Copilot Agent 经网关完成改代码、写测试、跑 pytest | 零 Foundry Key 分发，网关托管身份访问模型 |
-| 2. 谁能用哪个模型 | 实习生用 Entra 身份调用 gpt-5.4 被拒绝（403） | 按模型别名的 Entra RBAC |
-| 3. 谁也不能挤占资源 | 连续请求后返回 429 + Retry-After | 按调用方的 Token 限额 |
-| 4. 花了多少 | 门户 Monitoring 与 KQL 报表 | 按团队 × 模型的 Token 和估算成本 |
+| 1. Developer experience unchanged | Copilot Agent edits code, writes tests and runs pytest through the gateway | Zero Foundry key distribution; the gateway accesses models with managed identity |
+| 2. Who can use which model | An intern calling gpt-5.4 with an Entra identity is rejected (403) | Entra RBAC per model alias |
+| 3. Nobody can hog capacity | Consecutive requests return 429 + Retry-After | Per-caller token limits |
+| 4. How much was spent | Portal Monitoring and a KQL report | Tokens and estimated cost by team × model |
 
-![直连 vs 网关](docs/images/03-direct-vs-gateway.png)
+![Direct vs gateway](docs/images/en/03-direct-vs-gateway.png)
 
-## 快速开始
+## Quick Start
 
-### 前置条件
+### Prerequisites
 
-* Azure 订阅，对目标资源组有 **Owner**（或 Contributor + Role Based Access Control Administrator）权限
-* 同一资源组中已有一个 **Microsoft Foundry** 账户，并创建了模型部署 `gpt-5.4`、`gpt-4.1-mini`、`gpt-6-luna`（GlobalStandard）。部署名或版本不同时，修改 [infra/main.bicep](infra/main.bicep) 中的 `models` 参数
-* [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell)、[Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) 2.75 及以上
-* [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/set-up/install-copilot-cli)（`winget install GitHub.Copilot`）；Copilot Business / Enterprise 需要管理员允许自定义模型
-* Python 和 pytest（场景 1 中由 Copilot 运行测试）
+* An Azure subscription with **Owner** (or Contributor + Role Based Access Control Administrator) on the target resource group
+* An existing **Microsoft Foundry** account in the same resource group, with model deployments `gpt-5.4`, `gpt-4.1-mini` and `gpt-6-luna` (GlobalStandard). If your deployment names or versions differ, edit the `models` parameter in [infra/main.bicep](infra/main.bicep)
+* [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) and [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) 2.75 or later
+* [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/set-up/install-copilot-cli) (`winget install GitHub.Copilot`); Copilot Business / Enterprise requires an admin to allow custom models
+* Python and pytest (Copilot runs the tests in scenario 1)
 
-### 部署（约 5 分钟）
+### Deploy (about 5 minutes)
 
 ```powershell
 git clone https://github.com/satomic/copilot-x-azure-ai-gateway
 cd copilot-x-azure-ai-gateway
 az login
 
-# 可选：只校验，不创建资源
+# Optional: validate only, no resources are created
 .\scripts\deploy.ps1 -ResourceGroup <resource-group> -FoundryAccountName <foundry-account> -ValidateOnly
 
-# 部署网关、模型别名、团队凭据、按模型授权、Token 限额、成本上限和遥测
+# Deploy the gateway, model aliases, team credentials, per-model authorization, token limits, cost limits and telemetry
 .\scripts\deploy.ps1 -ResourceGroup <resource-group> -FoundryAccountName <foundry-account>
 ```
 
-Team Intern 默认使用**你自己的 Entra 身份**，这样一个人就能演示两个团队。
+Team Intern uses **your own Entra identity** by default, so a single presenter can demo both teams.
 
-### 运行 Demo
+### Run the demo
 
 ```powershell
-.\scripts\setup-copilot-byok.ps1                                       # 生成 Copilot CLI 的 providers.json（写在用户目录）
+.\scripts\setup-copilot-byok.ps1                                       # Generate providers.json for Copilot CLI (written to your user profile)
 $env:COPILOT_PROVIDERS_CONFIG = "$HOME\.copilot-aigw-demo\providers.json"
-.\scripts\test-gateway.ps1                                             # 冒烟测试：200 / 403 / 200 / 401
+.\scripts\test-gateway.ps1                                             # Smoke test: 200 / 403 / 200 / 401
 ```
 
-然后按 [演示脚本](docs/演示脚本.md) 依次运行 4 个场景，每个场景都附有实测的预期结果。
+Then follow the [demo script](docs/demo-script.md) to run the 4 scenarios in order; each scenario includes tested expected results.
 
-## 文档
+## Documentation
 
-| 文档 | 内容 |
+| Document | Contents |
 |---|---|
-| [演示脚本](docs/演示脚本.md) | 4 个场景的命令、预期结果和看点 |
-| [配置指南](docs/配置指南.md) | 背景（Ignite 2026）、Azure AI Gateway 与 APIM 的区别、直连 Foundry 与经网关的对比、部署、Copilot 配置、监控、踩坑记录、安全与成本 |
-| [技术说明](docs/技术说明.md) | 逐项解释 Demo 涉及的概念和参数：`providers.json`、`--model`、别名、API Key 与 Entra、令牌桶限流、成本上限、遥测字段 |
-| [演示 PPT](docs/GitHub-Copilot-x-Azure-AI-Gateway.pptx) | 微软 Fluent 风格的演示文稿，含完整讲稿 |
+| [Demo script](docs/demo-script.md) | Commands, expected results and talking points for the 4 scenarios |
+| [Configuration guide](docs/configuration-guide.md) | Background (Ignite 2026), Azure AI Gateway vs APIM, direct Foundry vs through the gateway, deployment, Copilot configuration, monitoring, lessons learned, security and cost |
+| [Technical guide](docs/technical-guide.md) | Explains every concept and parameter in the demo: `providers.json`, `--model`, aliases, API key vs Entra, token bucket rate limiting, cost limits, telemetry fields |
 
-## 仓库结构
+Chinese versions: [演示脚本](docs/演示脚本.md), [配置指南](docs/配置指南.md), [技术说明](docs/技术说明.md).
+
+## Repository layout
 
 ```
-├─ infra/          main.bicep、main.bicepparam：网关、模型、别名、Token 限额、API Key、按别名授权、App Insights
-├─ scripts/        deploy.ps1 一键部署；test-gateway、demo-allowlist、demo-429、show-usage 等演示脚本
-├─ demo-app/       场景 1 使用的示例代码 pricing.py
-└─ docs/           文档、配图和 PPT
+├─ infra/          main.bicep, main.bicepparam: gateway, models, aliases, token limits, API keys, per-alias authorization, App Insights
+├─ scripts/        deploy.ps1 one-click deployment; demo scripts such as test-gateway, demo-allowlist, demo-429, show-usage
+├─ demo-app/       pricing.py, the sample code used in scenario 1
+└─ docs/           Documentation (English and Chinese) and images (English in images/en/)
 ```
 
-## 费用与清理
+## Cost and cleanup
 
-* **Azure AI Gateway**：每个网关每月前 10,000 次请求免费，2027-01-01 起开始收费，详见 [配置指南](docs/配置指南.md#10-成本与清理)
-* 模型调用按 Foundry Token 计费；BYOK 调用不消耗 GitHub premium requests
-* Application Insights 和 Log Analytics 按数据量计费
+* **Azure AI Gateway**: the first 10,000 requests per gateway per month are free; billing starts on 2027-01-01. See the [configuration guide](docs/configuration-guide.md#10-cost-and-cleanup)
+* Model calls are billed as Foundry tokens; BYOK calls do not consume GitHub premium requests
+* Application Insights and Log Analytics are billed by data volume
 
 ```powershell
 az aigateway delete -g <resource-group> -n aigw-copilot-demo --yes
@@ -84,10 +87,10 @@ az monitor log-analytics workspace delete -g <resource-group> -n aigw-copilot-de
 Remove-Item "$HOME\.copilot-aigw-demo" -Recurse
 ```
 
-## 参考资料
+## References
 
 * [What's new in Azure API Management at Microsoft Ignite 2026](https://techcommunity.microsoft.com/blog/integrationsonazureblog/whats-new-in-azure-api-management-at-microsoft-ignite-2026/4574194)
 * [Azure AI Gateway is now generally available](https://techcommunity.microsoft.com/blog/integrationsonazureblog/azure-ai-gateway-is-now-generally-available-ship-faster-stay-in-control/4572644)
-* [Azure/aigateway](https://github.com/Azure/aigateway)：官方 CLI、Skills 和 Labs，其中 [Lab 24](https://github.com/Azure/aigateway/tree/main/labs/24-github-copilot-byok) 介绍 GitHub Copilot BYOK
+* [Azure/aigateway](https://github.com/Azure/aigateway): the official CLI, Skills and Labs; [Lab 24](https://github.com/Azure/aigateway/tree/main/labs/24-github-copilot-byok) covers GitHub Copilot BYOK
 
-> 本仓库是演示用的示例代码，不是微软官方产品，按 [MIT License](LICENSE) 提供。生产环境请参考配置指南中的安全建议。
+> This repository is sample code for demo purposes, not an official Microsoft product, and is provided under the [MIT License](LICENSE). For production, follow the security recommendations in the configuration guide.

@@ -1,4 +1,5 @@
 ﻿#Requires -Version 7.0
+# Restore demo-app to its pre-demo initial state (run before every rehearsal / live demo).
 # 将 demo-app 恢复到演示前的初始状态（每次彩排 / 正式演示前运行）
 $app = Join-Path $PSScriptRoot '..\demo-app'
 @'

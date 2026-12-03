@@ -6,11 +6,15 @@ param(
 )
 . "$PSScriptRoot\_common.ps1"
 $ResourceGroup, $GatewayName = Resolve-DemoTarget $ResourceGroup $GatewayName
+# Demo: Team Intern (Entra ID identity) has a 5,000 TPM token limit on the gpt-4.1-mini alias;
+# after consecutive requests Azure AI Gateway returns 429 + Retry-After.
 # 演示：Team Intern（Entra ID 身份）在 gpt-4.1-mini 别名上的 Token 限额为 5,000 TPM，
 # 连续请求后 Azure AI Gateway 返回 429 + Retry-After
 $hostName = az aigateway show -g $ResourceGroup -n $GatewayName --query properties.frontend.defaultHostname -o tsv
 $baseUrl = "https://$hostName/default/models/openai/v1"
 $intern = az account get-access-token --resource https://ai.gateway.azure.com --query accessToken -o tsv
+# A deliberately long prompt (about 2,000+ tokens) so a few requests exhaust the per-minute budget.
+# 故意构造的长提示词（约 2,000 多个 Token），几次请求即可耗尽每分钟额度
 $prompt = ('Explain this code: ' + ('def calculate_total(items): return sum(i["price"]*i["qty"] for i in items)' * 120))
 
 foreach ($n in 1..$Requests) {
